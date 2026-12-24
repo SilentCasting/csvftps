@@ -11,6 +11,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from csvftps import state
 from csvftps.config import Server
 
 log = logging.getLogger(__name__)
@@ -24,6 +25,7 @@ class UploadError(RuntimeError):
 class UploadResult:
     uploaded: list[Path] = field(default_factory=list)
     missing: list[Path] = field(default_factory=list)
+    unchanged: list[Path] = field(default_factory=list)  # already on the server, not sent again
 
 
 def connect(server: Server, password: str) -> ftplib.FTP_TLS:
@@ -65,12 +67,14 @@ def upload(
     password: str,
     files: Sequence[Path],
     stop: threading.Event | None = None,
+    only_changed: bool = False,
 ) -> UploadResult:
     """Upload ``files`` under their own names; retry on network errors.
 
     Missing files are skipped and reported in the result. Files that went up
     before a connection dropped are not sent again on the next attempt.
-    ``stop`` cuts the waits between attempts short.
+    ``stop`` cuts the waits between attempts short. ``only_changed`` leaves
+    out files that are the same as when they were last uploaded.
     """
     result = UploadResult()
     pending = []
@@ -81,11 +85,44 @@ def upload(
     if not pending:
         raise UploadError("nothing to upload: none of the files exist")
 
+    # Taken before sending: if a file changes meanwhile, it counts as changed next time.
+    versions = _versions(pending)
+    if only_changed:
+        known = state.load_uploads()
+        result.unchanged = [p for p in pending if known.get(state.remote_key(server, p)) == versions[p]]
+        for path in result.unchanged:
+            log.info("Unchanged, skipped: %s", path.name)
+            pending.remove(path)
+        if not pending:
+            return result
+
+    try:
+        _upload_with_retries(server, password, pending, result, stop)
+    finally:
+        if result.uploaded:
+            state.remember_uploads(server, {path: versions[path] for path in result.uploaded})
+    return result
+
+
+def _versions(files: Sequence[Path]) -> dict[Path, str]:
+    try:
+        return {path: state.fingerprint(path) for path in files}
+    except OSError as exc:
+        raise UploadError(f"could not read a file to upload: {exc}") from exc
+
+
+def _upload_with_retries(
+    server: Server,
+    password: str,
+    pending: list[Path],
+    result: UploadResult,
+    stop: threading.Event | None,
+) -> None:
     attempts = server.retries + 1
     for attempt in range(1, attempts + 1):
         try:
             _upload_once(server, password, pending, result)
-            return result
+            return
         except ftplib.error_perm as exc:
             # 5xx replies (wrong password, no such folder, no permission) will not fix themselves.
             raise UploadError(describe(exc)) from exc
@@ -102,7 +139,6 @@ def upload(
             # A fresh Event is never set, so wait() is then just a sleep.
             if (stop or threading.Event()).wait(server.retry_delay):
                 raise UploadError("stopped") from exc
-    raise AssertionError("unreachable")
 
 
 def _upload_once(server: Server, password: str, pending: list[Path], result: UploadResult) -> None:

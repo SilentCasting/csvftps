@@ -64,3 +64,15 @@ def test_default_path_respects_env(monkeypatch: pytest.MonkeyPatch, tmp_path: Pa
     assert settings.default_config_path() == tmp_path / "x.toml"
     monkeypatch.delenv(settings.CONFIG_ENV)
     assert settings.default_config_path().parts[-2:] == ("csvftps", "config.toml")
+
+
+def test_run_options_round_trip(tmp_path: Path) -> None:
+    config = Config(input="a.csv", output="b.csv", watch=True, only_changed=True, language="uk")
+    settings.save(config, tmp_path / "c.toml")
+    loaded = settings.load(tmp_path / "c.toml")
+    assert (loaded.watch, loaded.only_changed, loaded.language) == (True, True, "uk")
+
+
+def test_unknown_language_is_rejected() -> None:
+    with pytest.raises(ConfigError, match="language"):
+        settings.validate(Config(input="a.csv", output="b.csv", language="xx"))

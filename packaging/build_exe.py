@@ -24,6 +24,7 @@ PyInstaller.__main__.run(
         # os.pathsep is ';' on Windows and ':' elsewhere, as PyInstaller expects.
         f"--add-data={ASSETS}{os.pathsep}csvftps/assets",
         "--collect-data=customtkinter",
+        "--collect-all=tkinterdnd2",
         # keyring finds its backends through entry points, which a frozen app must bundle.
         "--copy-metadata=keyring",
         "--collect-submodules=keyring.backends",

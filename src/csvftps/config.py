@@ -100,6 +100,9 @@ class Config:
     output: str = "output.csv"
     extra_files: list[str] = field(default_factory=list)
     interval: int = 600  # seconds between runs
+    watch: bool = False  # also run as soon as the input or an extra file changes
+    only_changed: bool = False  # skip files that are the same as at the last upload
+    language: str = ""  # of the app: "en", "uk" or "" for the system language
     rules: Rules = field(default_factory=Rules)
     server: Server = field(default_factory=Server)
     # Folder that relative paths are resolved against; not saved to the file.
@@ -163,6 +166,9 @@ def from_dict(data: dict[str, Any]) -> Config:
         output=_get(files, "output", str, "files", Config.output),
         extra_files=_get_str_list(files, "extra", "files", []),
         interval=_get(data, "interval", int, "", Config.interval),
+        watch=_get(data, "watch", bool, "", Config.watch),
+        only_changed=_get(data, "only_changed", bool, "", Config.only_changed),
+        language=_get(data, "language", str, "", Config.language),
         rules=Rules(
             delimiter=_get(csv, "delimiter", str, "csv", Rules.delimiter),
             input_encoding=_get(csv, "input_encoding", str, "csv", Rules.input_encoding),
@@ -218,6 +224,8 @@ def validate(config: Config) -> None:
             raise ConfigError(f"convert.ranges #{number} ({item.label!r}): min must be less than max")
     if config.interval < 1:
         raise ConfigError("interval must be at least 1 second")
+    if config.language not in ("", "en", "uk"):
+        raise ConfigError('language must be "en", "uk" or "" for the system language')
     if not 0 < config.server.port < 65536:
         raise ConfigError("server.port must be between 1 and 65535")
     if config.server.retries < 0:
@@ -304,6 +312,9 @@ def to_dict(config: Config) -> dict[str, Any]:
 
     return {
         "interval": config.interval,
+        "watch": config.watch,
+        "only_changed": config.only_changed,
+        "language": config.language,
         "files": {"input": config.input, "output": config.output, "extra": list(config.extra_files)},
         "csv": {
             "delimiter": rules.delimiter,

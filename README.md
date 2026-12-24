@@ -34,13 +34,18 @@ few minutes, and the partner wants some values in their own format: not
 
 - 🔁 **Runs on a schedule** and keeps going when the network or server is down
 - 🧮 **Your own ranges**: `from ≤ value < to` → any label; empty and `NULL` cells too
+- 👀 **Preview** of every change before anything is written
+- ⚡ **Watch mode**: runs as soon as a file changes, not only on schedule
+- 🪶 Can **skip files that have not changed** since the last upload
+- 🕘 **History** of runs, with the reason when one failed
 - 🏷️ Column by **number or name**; multi-section files with repeated header rows
 - 📊 **CSV and Excel** (`.xlsx`, `.xlsm`) in, CSV or `.xlsx` out, any sheet
 - 🔒 **Encrypted uploads**: TLS for the login *and* the data, certificate checked
 - 🔑 **Password in the system keyring** (Windows Credential Manager), not in a file
 - ♻️ **Retries** dropped connections and only re-sends what did not make it
 - 🛡️ **Never uploads half a file**: the converted CSV is written to a temp file first
-- 🌗 Desktop app with light and dark theme, and a **command line tool**
+- 🌗 Desktop app in **English and Ukrainian**, with light and dark theme,
+  drag & drop, and a **command line tool**
 - 💾 **Portable `.exe`** for Windows; no Python needed
 
 ## Download
@@ -48,6 +53,12 @@ few minutes, and the partner wants some values in their own format: not
 Grab **`CsvFtps.exe`** from the
 [latest release](https://github.com/SilentCasting/csvftps/releases/latest)
 and run it. Nothing to install.
+
+Each release also has `CsvFtps.exe.sha256`. To check the download, compare it with:
+
+```powershell
+Get-FileHash CsvFtps.exe
+```
 
 > Windows SmartScreen may warn about an unknown publisher because the exe is
 > not code-signed. Click **More info → Run anyway**, or build it yourself
@@ -75,13 +86,16 @@ csvftps-gui
 
 1. **Files**: choose the input file (CSV or Excel) and where to save the
    converted one; `.csv` or `.xlsx` picks the format. Add any other files
-   that should be uploaded as they are.
+   that should be uploaded as they are. You can also drop files onto the
+   window. Two options here: **Run as soon as a file changes** and
+   **Upload only changed files**.
 2. **Conversion**: pick the column (and the Excel sheet, if not the first)
    and edit the ranges. The defaults are the size groups `None`, `2-5 inch`,
-   `6-10 inch` and `> 10 inch`.
+   `6-10 inch` and `> 10 inch`. **Preview** shows the result without writing it.
 3. **Server**: enter the host, user and password, then **Test connection**.
 4. Press **Start**. The app converts and uploads right away, then every
    *N* minutes. **Run once** does a single run; **Convert only** skips the upload.
+   **History** lists the past runs.
 
 Settings are saved automatically. To start the schedule as soon as the app
 opens, for example from the Windows Startup folder, run it with `--start`:
@@ -96,8 +110,11 @@ CsvFtps.exe --start
 csvftps init              # create a settings file with the defaults
 csvftps set-password      # save the FTPS password in the system keyring
 csvftps test              # check the login
+csvftps preview           # show what would change, write nothing
 csvftps run               # convert and upload now, then every `interval` seconds
 csvftps run --once        # a single run, e.g. from Task Scheduler or cron
+csvftps run --watch --only-changed   # react to changes, send only what is new
+csvftps history           # the last runs
 csvftps convert           # only convert, no upload
 csvftps convert -i stock.xlsx -o stock.csv   # Excel in, CSV out
 ```
@@ -118,6 +135,10 @@ csvftps convert -i stock.xlsx -o stock.csv   # Excel in, CSV out
 | `run --once` | Run once and exit |
 | `run --no-upload` | Only convert |
 | `run --interval SECONDS` | Override the time between runs |
+| `run --watch` | Also run as soon as the input or an extra file changes |
+| `run --only-changed` | Skip files that are the same as at the last upload |
+| `preview -i FILE -n ROWS` | Another input file; rows to show (default 20) |
+| `history -n RUNS` | Runs to show (default 20) |
 | `convert -i CSV -o CSV` | Override the input and output files |
 | `set-password --delete` | Forget the saved password |
 
@@ -142,6 +163,9 @@ csvftps convert -c examples/csvftps.toml
 
 ```toml
 interval = 600                    # seconds between runs
+watch = false                     # also run as soon as a file changes
+only_changed = false              # skip files that are the same as at the last upload
+language = ""                     # of the app: "en", "uk" or "" for the system language
 
 [files]
 input = "input.csv"
@@ -199,6 +223,18 @@ works: Excel to CSV, CSV to Excel, or Excel to Excel.
   Macro workbooks (`.xlsm`) can be read but not written.
 - `delimiter` and the encodings only apply to CSV files.
 
+### Watch mode and unchanged files
+
+- `watch` looks at the input and the extra files twice a second. A run starts
+  once a changed file has stayed the same for two seconds, so a half-written
+  export is not picked up. The schedule keeps running as well.
+- `only_changed` compares files with what **this computer** last uploaded to
+  the same server, user and folder. It does not look at the server: if a file
+  was deleted or replaced there, turn the option off for one run.
+- The uploaded versions (`uploads.json`) and the history (`history.jsonl`)
+  are kept next to the default settings file. They hold hashes, file and
+  server names, but no passwords, and are safe to delete.
+
 ### The password
 
 The password is never written to the settings file. It comes from the
@@ -242,9 +278,11 @@ src/csvftps/
 ├── transform.py    # conversion: headers, ranges, atomic write
 ├── excel.py        # reading and writing .xlsx workbooks
 ├── upload.py       # FTPS upload with TLS, retries and resume
+├── state.py        # uploaded versions and the run history
 ├── credentials.py  # password from the environment or the system keyring
 ├── runner.py       # one run (convert + upload) and the schedule loop
 ├── cli.py          # command line interface
+├── i18n.py         # interface languages
 ├── gui.py          # CustomTkinter desktop app
 └── assets/         # app icon
 examples/           # sample CSV, workbook and commented settings

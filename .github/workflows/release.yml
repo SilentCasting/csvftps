@@ -22,8 +22,13 @@ jobs:
         run: pytest
       - name: Build exe
         run: python packaging/build_exe.py
+      - name: Checksum
+        shell: bash
+        run: cd dist && sha256sum CsvFtps.exe > CsvFtps.exe.sha256
       - name: Publish release
         uses: softprops/action-gh-release@v2
         with:
-          files: dist/CsvFtps.exe
+          files: |
+            dist/CsvFtps.exe
+            dist/CsvFtps.exe.sha256
           generate_release_notes: true

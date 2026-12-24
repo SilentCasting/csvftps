@@ -5,6 +5,7 @@ from __future__ import annotations
 import csv
 import logging
 import os
+from collections import Counter
 from collections.abc import Iterable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
@@ -28,6 +29,21 @@ class Stats:
     skipped: int = 0  # rows left unchanged: too short, not a number or outside every range
     header_rows: list[int] = field(default_factory=list)  # 0-based indexes of the header rows
     problems: list[str] = field(default_factory=list)
+    labels: Counter[str] = field(default_factory=Counter)  # how many cells got each label
+
+
+@dataclass
+class PreviewRow:
+    number: int  # 1-based row in the file
+    before: str
+    after: str | None  # None if the value stays as it is
+    row: list[str]
+
+
+@dataclass
+class Preview:
+    stats: Stats
+    rows: list[PreviewRow]  # data rows only, up to the limit
 
 
 def parse_number(text: str) -> float | None:
@@ -103,8 +119,35 @@ def convert_rows(rows: Iterable[list[str]], rules: Rules, stats: Stats) -> Itera
                 stats.empty += 1
             else:
                 stats.converted += 1
+            stats.labels[new] += 1
             row = row[:column] + [new] + row[column + 1 :]
         yield row
+
+
+def preview_file(source: str | os.PathLike[str], rules: Rules, limit: int = 20) -> Preview:
+    """Convert ``source`` without writing anything. The stats cover the whole file."""
+    stats = Stats()
+    shown: list[PreviewRow] = []
+    column: int | None = None
+    current: list[str] = []
+
+    def remember(rows: Iterable[list[str]]) -> Iterator[list[str]]:
+        nonlocal current
+        for row in rows:
+            current = row
+            yield row
+
+    with open_rows(Path(source), rules) as rows:
+        for index, new in enumerate(convert_rows(remember(rows), rules, stats)):
+            if is_header(current, index, rules):
+                column = find_column(current, rules)
+            elif len(shown) < limit:
+                has_value = column is not None and column < len(current)
+                before = current[column] if has_value else ""
+                # convert_rows passes a row it does not convert through as the same object.
+                after = new[column] if has_value and new is not current else None
+                shown.append(PreviewRow(index + 1, before, after, current))
+    return Preview(stats, shown)
 
 
 def convert_file(source: str | os.PathLike[str], target: str | os.PathLike[str], rules: Rules) -> Stats:

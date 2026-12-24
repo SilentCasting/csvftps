@@ -24,6 +24,7 @@ classifiers = [
 ]
 dependencies = [
     "customtkinter>=5.2",
+    "tkinterdnd2>=0.4",
     "keyring>=25",
     "openpyxl>=3.1",
     "tomli>=2; python_version < '3.11'",

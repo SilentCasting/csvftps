@@ -4,7 +4,7 @@ from csvftps.config import Config, ConfigError, Range, Rules, Server
 from csvftps.runner import RunError, RunResult, run_forever, run_once
 from csvftps.transform import Stats, convert_file
 
-__version__ = "1.1.0"
+__version__ = "1.2.0"
 
 __all__ = [
     "Config",

@@ -1,5 +1,23 @@
 # Changelog
 
+## [1.2.0] - 2026-12-24
+
+### Added
+- **Preview**: see what every row turns into, and how many rows get each
+  label, before anything is written. A button in the app, `csvftps preview`
+  in the CLI.
+- **Watch mode** (`watch`, `run --watch`): run as soon as the input or an
+  extra file changes, on top of the schedule. It waits until the file has
+  stopped changing for two seconds.
+- **Upload only changed files** (`only_changed`, `run --only-changed`): files
+  that are the same as at the last successful upload are not sent again.
+- **Run history**: the last 1000 runs with their result. A window in the app,
+  `csvftps history` in the CLI.
+- **Ukrainian interface**, picked from the system language or the menu.
+- **Drag & drop** files onto the window.
+- SHA-256 checksum next to the `.exe` in every release, issue templates and
+  Dependabot updates.
+
 ## [1.1.0] - 2026-10-25
 
 ### Added

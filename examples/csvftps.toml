@@ -4,6 +4,9 @@
 # Relative paths are resolved against the folder of this file.
 
 interval = 600  # seconds between runs
+watch = false         # true: also run as soon as the input or an extra file changes
+only_changed = false  # true: skip files that are the same as at the last upload
+language = ""         # of the app: "en", "uk" or "" for the system language
 
 [files]
 input = "input.csv"      # or input.xlsx; the extension picks the format
